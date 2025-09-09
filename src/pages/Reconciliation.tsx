@@ -1,6 +1,5 @@
-import React from 'react'
 import { Box, Typography, Card, CardContent, Grid, Button } from '@mui/material'
-import { CompareArrows as CompareIcon, Warning as WarningIcon } from '@mui/icons-material'
+import { CompareArrows as CompareIcon } from '@mui/icons-material'
 
 const Reconciliation = () => {
   return (

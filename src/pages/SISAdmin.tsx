@@ -41,7 +41,6 @@ import {
   People as PeopleIcon,
   Inventory as InventoryIcon,
   Business as BusinessIcon,
-  AccountBalance as AccountIcon,
   TableChart as TableChartIcon,
   UploadFile as UploadIcon,
   FileDownload as DownloadIcon,
@@ -422,7 +421,7 @@ const SISAdmin = () => {
   }, [selectedMappingPartner, partners])
   const [uploadedBrandFileName, setUploadedBrandFileName] = useState<string>('')
 
-  const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
+  const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue)
   }
 
@@ -433,23 +432,11 @@ const SISAdmin = () => {
   }
 
   // --- Field Mapping Tab ---
-  const addFieldMappingRow = () => {
-    const partner = selectedMappingPartner || (partners[0]?.partnerName || 'GLOBAL')
-    const list = fieldMappings[partner] || []
-    const firstUnmapped = FINAL_FIELDS.find(ff => !list.some(m => m.finalField === ff)) || 'Date'
-    const next: FieldMappingRow = { id: `${Date.now()}`, finalField: firstUnmapped, sourceType: 'Partner File', sourceField: '' }
-    setFieldMappings(prev => ({ ...prev, [partner]: [...list, next] }))
-  }
   const updateFieldMappingRow = (id: string, key: 'finalField' | 'sourceType' | 'sourceField', value: any) => {
     const partner = selectedMappingPartner || (partners[0]?.partnerName || 'GLOBAL')
     const list = fieldMappings[partner] || []
     const updated = list.map(r => r.id === id ? { ...r, [key]: value } : r)
     setFieldMappings(prev => ({ ...prev, [partner]: updated }))
-  }
-  const removeFieldMappingRow = (id: string) => {
-    const partner = selectedMappingPartner || (partners[0]?.partnerName || 'GLOBAL')
-    const list = fieldMappings[partner] || []
-    setFieldMappings(prev => ({ ...prev, [partner]: list.filter(r => r.id !== id) }))
   }
   const renderFieldMappingTab = () => {
     const partnerNames = partners.map(p => p.partnerName)
@@ -607,7 +594,7 @@ const SISAdmin = () => {
     handleCloseDialog()
   }
 
-  const handleDelete = (id: number | string) => {
+  const handleDelete = (_id: number | string) => {
     // Mock delete functionality for prototype
     setSnackbar({
       open: true,
@@ -736,7 +723,7 @@ const SISAdmin = () => {
   const handleConfirmPartnerImport = () => {
     // Group rows by SIS Partner Name; aggregate stores; set contact and defaults
     const grouped = new Map<string, SISPartnerItem>()
-    partnerPreview.forEach((row, idx) => {
+    partnerPreview.forEach((row, _idx) => {
       // Normalize all to single SIS Partner if variant provided
       let partnerName = (row['SIS Partner Name'] || '').trim()
       if (/^shoppers stop/i.test(partnerName)) {

@@ -19,15 +19,10 @@ import {
 import {
   Menu as MenuIcon,
   Dashboard as DashboardIcon,
-  People as PeopleIcon,
-  Inventory as InventoryIcon,
   Assessment as AssessmentIcon,
   AccountBalance as AccountBalanceIcon,
-  CompareArrows as CompareArrowsIcon,
-  BarChart as BarChartIcon,
   Settings as SettingsIcon,
   ChevronLeft as ChevronLeftIcon,
-  ChevronRight as ChevronRightIcon,
 } from '@mui/icons-material'
 import { useNavigate, useLocation } from 'react-router-dom'
 

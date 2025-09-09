@@ -1,6 +1,5 @@
-import React from 'react'
-import { Box, Typography, Card, CardContent, Grid, Button, Chip } from '@mui/material'
-import { Add as AddIcon, Search as SearchIcon } from '@mui/icons-material'
+import { Box, Typography, Card, CardContent, Grid, Button } from '@mui/material'
+import { Add as AddIcon } from '@mui/icons-material'
 
 const Partners = () => {
   return (

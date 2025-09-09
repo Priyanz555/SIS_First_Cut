@@ -1,6 +1,5 @@
-import React from 'react'
 import { Box, Typography, Card, CardContent, Grid, Button } from '@mui/material'
-import { BarChart as ChartIcon, GetApp as DownloadIcon } from '@mui/icons-material'
+import { GetApp as DownloadIcon } from '@mui/icons-material'
 
 const Reports = () => {
   return (
