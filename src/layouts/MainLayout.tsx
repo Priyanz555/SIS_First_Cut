@@ -79,15 +79,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       }}>
         {!collapsed && (
           <>
-            <img 
-              src="/reliance-logo.png" 
-              alt="Reliance Brands" 
-              style={{ height: 32, width: 'auto' }}
-              onError={(e) => {
-                // Fallback if logo doesn't exist
-                e.currentTarget.style.display = 'none'
-              }}
-            />
             <Typography variant="h6" noWrap component="div">
               SIS Management
             </Typography>
@@ -183,9 +174,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           </IconButton>
           <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
             {menuItems.find(item => item.path === location.pathname)?.text || 'Dashboard'}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Reliance Brands
           </Typography>
         </Toolbar>
       </AppBar>
