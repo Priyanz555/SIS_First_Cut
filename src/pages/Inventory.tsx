@@ -1,27 +1,21 @@
-import { Box, Typography, Card, CardContent, Grid } from '@mui/material'
+import { Box, Typography, Grid } from '@mui/material'
+import PageLayout, { StandardCard, StandardGrid } from '../layouts/PageLayout'
 
 const Inventory = () => {
   return (
-    <Box>
-      <Typography variant="h4" gutterBottom>
-        Inventory Management
-      </Typography>
-      <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
-        Track stock placement, movement, and returns across SIS partner locations
-      </Typography>
-
-      <Grid container spacing={3}>
+    <PageLayout
+      header={{
+        title: "Inventory Management",
+        subtitle: "Track stock placement, movement, and returns across SIS partner locations"
+      }}
+    >
+      <StandardGrid>
         <Grid item xs={12}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Inventory Overview
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                This page will contain the inventory management interface including:
-              </Typography>
-              
-              <Grid container spacing={2}>
+          <StandardCard
+            title="Inventory Overview"
+            subtitle="This page will contain the inventory management interface including:"
+          >
+            <StandardGrid spacing={2}>
                 <Grid item xs={12} md={4}>
                   <Box sx={{ p: 2, border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
                     <Typography variant="subtitle1" gutterBottom>
@@ -63,13 +57,12 @@ const Inventory = () => {
                     </Typography>
                   </Box>
                 </Grid>
-              </Grid>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-    </Box>
-  )
+              </StandardGrid>
+            </StandardCard>
+          </Grid>
+        </StandardGrid>
+      </PageLayout>
+    )
 }
 
 export default Inventory 

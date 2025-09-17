@@ -18,7 +18,6 @@ import {
 } from '@mui/material'
 import {
   Menu as MenuIcon,
-  Dashboard as DashboardIcon,
   Assessment as AssessmentIcon,
   AccountBalance as AccountBalanceIcon,
   Settings as SettingsIcon,
@@ -30,8 +29,7 @@ const drawerWidth = 280
 const collapsedDrawerWidth = 64
 
 const menuItems = [
-  { text: 'Dashboard', icon: <DashboardIcon />, path: '/' },
-  { text: 'Sales Data', icon: <AssessmentIcon />, path: '/sales-data' },
+  { text: 'Sales Data', icon: <AssessmentIcon />, path: '/' },
   { text: 'Financials', icon: <AccountBalanceIcon />, path: '/financials' },
   { text: 'SIS Admin', icon: <SettingsIcon />, path: '/admin' },
 ]
@@ -173,7 +171,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
             <MenuIcon />
           </IconButton>
           <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
-            {menuItems.find(item => item.path === location.pathname)?.text || 'Dashboard'}
+            {menuItems.find(item => item.path === location.pathname)?.text || 'Sales Data'}
           </Typography>
         </Toolbar>
       </AppBar>

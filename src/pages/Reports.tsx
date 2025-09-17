@@ -1,39 +1,31 @@
-import { Box, Typography, Card, CardContent, Grid, Button } from '@mui/material'
+import { Box, Typography, Grid, Button } from '@mui/material'
 import { GetApp as DownloadIcon } from '@mui/icons-material'
+import PageLayout, { StandardCard, StandardGrid } from '../layouts/PageLayout'
 
 const Reports = () => {
   return (
-    <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Box>
-          <Typography variant="h4" gutterBottom>
-            Reports & Analytics
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            Business intelligence and operational insights for SIS operations
-          </Typography>
-        </Box>
-        <Button
-          variant="outlined"
-          startIcon={<DownloadIcon />}
-          size="large"
-        >
-          Export Reports
-        </Button>
-      </Box>
-
-      <Grid container spacing={3}>
+    <PageLayout
+      header={{
+        title: "Reports & Analytics",
+        subtitle: "Business intelligence and operational insights for SIS operations",
+        action: (
+          <Button
+            variant="outlined"
+            startIcon={<DownloadIcon />}
+            size="large"
+          >
+            Export Reports
+          </Button>
+        )
+      }}
+    >
+      <StandardGrid>
         <Grid item xs={12}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Analytics Overview
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                This page will contain the reporting and analytics interface including:
-              </Typography>
-              
-              <Grid container spacing={2}>
+          <StandardCard
+            title="Analytics Overview"
+            subtitle="This page will contain the reporting and analytics interface including:"
+          >
+            <StandardGrid spacing={2}>
                 <Grid item xs={12} md={4}>
                   <Box sx={{ p: 2, border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
                     <Typography variant="subtitle1" gutterBottom>
@@ -75,13 +67,12 @@ const Reports = () => {
                     </Typography>
                   </Box>
                 </Grid>
-              </Grid>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-    </Box>
-  )
+              </StandardGrid>
+            </StandardCard>
+          </Grid>
+        </StandardGrid>
+      </PageLayout>
+    )
 }
 
 export default Reports 

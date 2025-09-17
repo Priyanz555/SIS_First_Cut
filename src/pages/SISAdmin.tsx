@@ -29,15 +29,14 @@ import {
   Alert,
   Snackbar,
   Divider,
-  Avatar,
   Collapse,
   FormHelperText,
 } from '@mui/material'
+import PageLayout from '../layouts/PageLayout'
 import {
   Add as AddIcon,
   Edit as EditIcon,
   Delete as DeleteIcon,
-  Settings as SettingsIcon,
   People as PeopleIcon,
   Inventory as InventoryIcon,
   Business as BusinessIcon,
@@ -62,6 +61,7 @@ interface StoreInfo {
 }
 
 type SubmissionFrequency = 'Daily' | 'Weekly' | 'Monthly' | 'Quarterly'
+type PartnerStatus = 'Active' | 'Inactive'
 
 interface SISPartnerItem {
   id: number
@@ -70,6 +70,8 @@ interface SISPartnerItem {
   stores: StoreInfo[]
   dataFormat: string
   submissionFrequency: SubmissionFrequency
+  status: PartnerStatus
+  hasSalesDataFormat: boolean
 }
 
 // --- Types for Brand Management ---
@@ -122,23 +124,9 @@ interface SubmissionFormat {
 }
 
 // --- Types for Field Mapping (Final -> Incoming) ---
-type FinalFieldKey =
-  | 'Date'
-  | 'Store'
-  | 'Brand'
-  | 'Barcode'
-  | 'SAP Code'
-  | 'Style No.'
-  | 'Qty'
-  | 'MRP'
-  | 'Disc. %'
-  | 'Disc'
-  | 'GSV'
-  | 'GST Rate'
-  | 'Tax Amount'
-  | 'Net'
+type FinalFieldKey = string
 
-type SourceType = 'Partner File' | 'Item Master' | 'Brand Master'
+type SourceType = 'Partner File' | 'Item Master' | 'Brand Master' | 'Partner Master' | 'Partner Submission Format'
 
 interface FieldMappingRow {
   id: string
@@ -147,22 +135,7 @@ interface FieldMappingRow {
   sourceField: string
 }
 
-const FINAL_FIELDS: FinalFieldKey[] = [
-  'Date',
-  'Store',
-  'Brand',
-  'Barcode',
-  'SAP Code',
-  'Style No.',
-  'Qty',
-  'MRP',
-  'Disc. %',
-  'Disc',
-  'GSV',
-  'GST Rate',
-  'Tax Amount',
-  'Net',
-]
+// FINAL_FIELDS will be defined after masterDataFormat
 
 interface TabPanelProps {
   children?: React.ReactNode
@@ -194,12 +167,42 @@ const mockPartners: SISPartnerItem[] = [
     contact: '+91-98200-12345',
     dataFormat: 'Standard v1',
     submissionFrequency: 'Weekly',
+    status: 'Active',
+    hasSalesDataFormat: true,
     stores: [
-      { name: 'Andheri West Store', city: 'Mumbai', location: 'Andheri West', sapCustomerCode: '2000456789' },
-      { name: 'Colaba Store', city: 'Mumbai', location: 'Colaba', sapCustomerCode: '2000456790' },
-      { name: 'Koramangala Store', city: 'Bangalore', location: 'Koramangala', sapCustomerCode: '2000456791' },
-      { name: 'Rajouri Garden Store', city: 'Delhi', location: 'Rajouri Garden', sapCustomerCode: '2000132106' },
-      { name: 'Model Town Store', city: 'Delhi', location: 'Model Town', sapCustomerCode: '2000132107' },
+      { name: 'Andheri West Store', city: 'Mumbai', location: 'Andheri West', sapCustomerCode: '2000456789', mobile: '+91-98200-12345', email: 'andheri@shoppersstop.com' },
+      { name: 'Colaba Store', city: 'Mumbai', location: 'Colaba', sapCustomerCode: '2000456790', mobile: '+91-98200-12346', email: 'colaba@shoppersstop.com' },
+      { name: 'Koramangala Store', city: 'Bangalore', location: 'Koramangala', sapCustomerCode: '2000456791', mobile: '+91-98200-12347', email: 'koramangala@shoppersstop.com' },
+      { name: 'Rajouri Garden Store', city: 'Delhi', location: 'Rajouri Garden', sapCustomerCode: '2000132106', mobile: '+91-98200-12348', email: 'rajouri@shoppersstop.com' },
+      { name: 'Model Town Store', city: 'Delhi', location: 'Model Town', sapCustomerCode: '2000132107', mobile: '+91-98200-12349', email: 'modeltown@shoppersstop.com' },
+    ],
+  },
+  {
+    id: 2,
+    partnerName: 'Central',
+    contact: '+91-98200-22345',
+    dataFormat: 'Central Format v2',
+    submissionFrequency: 'Monthly',
+    status: 'Inactive',
+    hasSalesDataFormat: false,
+    stores: [
+      { name: 'Central - Phoenix MarketCity', city: 'Mumbai', location: 'Phoenix MarketCity', sapCustomerCode: '2000456800', mobile: '+91-98200-22345', email: 'phoenix@central.co.in' },
+      { name: 'Central - Select City Walk', city: 'Delhi', location: 'Select City Walk', sapCustomerCode: '2000456801', mobile: '+91-98200-22346', email: 'selectcity@central.co.in' },
+      { name: 'Central - Forum Mall', city: 'Bangalore', location: 'Forum Mall', sapCustomerCode: '2000456802', mobile: '+91-98200-22347', email: 'forum@central.co.in' },
+    ],
+  },
+  {
+    id: 3,
+    partnerName: 'Lifestyle',
+    contact: '+91-98200-32345',
+    dataFormat: 'Lifestyle Format v1',
+    submissionFrequency: 'Daily',
+    status: 'Inactive',
+    hasSalesDataFormat: false,
+    stores: [
+      { name: 'Lifestyle - Ambience Mall', city: 'Gurgaon', location: 'Ambience Mall', sapCustomerCode: '2000456803', mobile: '+91-98200-32345', email: 'ambience@lifestyle.co.in' },
+      { name: 'Lifestyle - Forum Mall', city: 'Bangalore', location: 'Forum Mall', sapCustomerCode: '2000456804', mobile: '+91-98200-32346', email: 'forum@lifestyle.co.in' },
+      { name: 'Lifestyle - Select City Walk', city: 'Delhi', location: 'Select City Walk', sapCustomerCode: '2000456805', mobile: '+91-98200-32347', email: 'selectcity@lifestyle.co.in' },
     ],
   },
 ]
@@ -251,6 +254,66 @@ const masterDataFormat = [
   { id: 32, columnName: 'LC - MAP', dataType: 'Currency', required: true, sampleData1: '9922.71', sampleData2: '6829.82', status: 'Active' },
   { id: 33, columnName: 'Total LC', dataType: 'Currency', required: true, sampleData1: '9922.71', sampleData2: '6829.82', status: 'Active' },
 ]
+
+// Get all field names from master data format for mapping
+const FINAL_FIELDS = masterDataFormat.map(field => field.columnName)
+
+// Available fields for mapping based on source type
+const ITEM_MASTER_FIELDS = [
+  { value: 'articleCode', label: 'Article Code', description: 'SAP Article Code' },
+  { value: 'eanCode', label: 'EAN Code', description: 'Barcode/EAN Code' },
+  { value: 'brandId', label: 'Brand ID', description: 'Brand Identifier' },
+  { value: 'brandDesc', label: 'Brand Description', description: 'Brand Name' },
+  { value: 'alu', label: 'ALU', description: 'Additional Lookup Unit' },
+  { value: 'styleCode', label: 'Style Code', description: 'Product Style Code' },
+  { value: 'section', label: 'Section', description: 'Product Section' },
+  { value: 'category', label: 'Category', description: 'Product Category' },
+  { value: 'styleDescription', label: 'Style Description', description: 'Product Description' },
+  { value: 'season', label: 'Season', description: 'Product Season' },
+  { value: 'gender', label: 'Gender', description: 'Target Gender' },
+  { value: 'sapMrp', label: 'SAP MRP', description: 'Maximum Retail Price' },
+  { value: 'hsnCode', label: 'HSN Code', description: 'Harmonized System Code' },
+  { value: 'gstRate', label: 'GST Rate', description: 'Goods and Services Tax Rate' },
+  { value: 'lcValue', label: 'LC Value', description: 'Landed Cost Value' },
+]
+
+const BRAND_MASTER_FIELDS = [
+  { value: 'brandId', label: 'Brand ID', description: 'Brand Identifier' },
+  { value: 'brandName', label: 'Brand Name', description: 'Brand Name' },
+  { value: 'companyCode', label: 'Company Code', description: 'Company Code' },
+  { value: 'plannerName', label: 'Planner Name', description: 'Brand Planner Name' },
+  { value: 'plannerEmail', label: 'Planner Email', description: 'Brand Planner Email' },
+  { value: 'plannerMobile', label: 'Planner Mobile', description: 'Brand Planner Mobile' },
+  { value: 'status', label: 'Status', description: 'Brand Status' },
+]
+
+const PARTNER_MASTER_FIELDS = [
+  { value: 'partnerName', label: 'Partner Name', description: 'SIS Partner Name' },
+  { value: 'contact', label: 'Contact', description: 'Partner Contact Person' },
+  { value: 'dataFormat', label: 'Data Format', description: 'Submission Data Format' },
+  { value: 'submissionFrequency', label: 'Submission Frequency', description: 'Data Submission Frequency' },
+  { value: 'status', label: 'Status', description: 'Partner Status' },
+  { value: 'storeName', label: 'Store Name', description: 'Individual Store Name' },
+  { value: 'city', label: 'City', description: 'Store City' },
+  { value: 'location', label: 'Location', description: 'Store Location/Address' },
+  { value: 'sapCustomerCode', label: 'SAP Customer Code', description: 'SAP Customer Code for Store' },
+  { value: 'mobile', label: 'Mobile', description: 'Store Contact Mobile' },
+  { value: 'email', label: 'Email', description: 'Store Contact Email' },
+]
+
+// Function to get submission format fields for a specific partner
+const getSubmissionFormatFields = (partnerName: string, formats: SubmissionFormat[]) => {
+  const partnerFormat = formats.find(f => f.partnerName === partnerName && f.isActive)
+  if (!partnerFormat) return []
+  
+  return partnerFormat.columns.map(col => ({
+    value: col.columnName,
+    label: col.columnName,
+    description: col.description || `${col.dataType} field${col.isMandatory ? ' (Required)' : ' (Optional)'}`,
+    dataType: col.dataType,
+    isMandatory: col.isMandatory
+  }))
+}
 
 // Item Master (read-only except status)
 interface ItemMasterRecord {
@@ -318,18 +381,98 @@ const mockItems: ItemMasterRecord[] = [
 
 // Mock data for brands
 const mockBrands: Brand[] = [
-  { id: '1', brandId: 'BR001', brandName: 'Nike', companyCode: '9030', plannerName: 'Planner A', plannerEmail: 'planner.a@example.com', plannerMobile: '+91-90000-00001', status: 'Active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
-  { id: '2', brandId: 'BR002', brandName: 'Adidas', companyCode: '9030', plannerName: 'Planner B', plannerEmail: 'planner.b@example.com', plannerMobile: '+91-90000-00002', status: 'Active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
-  { id: '3', brandId: 'BR003', brandName: 'Puma', companyCode: '9031', plannerName: 'Planner C', plannerEmail: 'planner.c@example.com', plannerMobile: '+91-90000-00003', status: 'Active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
-  { id: '4', brandId: 'BR004', brandName: 'Reebok', companyCode: '9032', plannerName: 'Planner D', plannerEmail: 'planner.d@example.com', plannerMobile: '+91-90000-00004', status: 'Active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+  { id: '1', brandId: 'BR001', brandName: 'Nike', companyCode: '9030', plannerName: 'John Doe', plannerEmail: 'john.doe@reliance.com', plannerMobile: '+91-98765-43210', status: 'Active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+  { id: '2', brandId: 'BR002', brandName: 'Adidas', companyCode: '9030', plannerName: 'John Doe', plannerEmail: 'john.doe@reliance.com', plannerMobile: '+91-98765-43210', status: 'Active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+  { id: '3', brandId: 'BR003', brandName: 'Puma', companyCode: '9031', plannerName: 'John Doe', plannerEmail: 'john.doe@reliance.com', plannerMobile: '+91-98765-43210', status: 'Active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+  { id: '4', brandId: 'BR004', brandName: 'Reebok', companyCode: '9032', plannerName: 'Sarah Wilson', plannerEmail: 'sarah.wilson@reliance.com', plannerMobile: '+91-98765-43211', status: 'Active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+  { id: '5', brandId: 'BR005', brandName: 'Under Armour', companyCode: '9033', plannerName: 'Sarah Wilson', plannerEmail: 'sarah.wilson@reliance.com', plannerMobile: '+91-98765-43211', status: 'Active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+  { id: '6', brandId: 'BR006', brandName: 'New Balance', companyCode: '9034', plannerName: 'John Doe', plannerEmail: 'john.doe@reliance.com', plannerMobile: '+91-98765-43210', status: 'Active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+  { id: '7', brandId: 'BR007', brandName: 'Converse', companyCode: '9035', plannerName: 'Mike Johnson', plannerEmail: 'mike.johnson@reliance.com', plannerMobile: '+91-98765-43212', status: 'Active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+  { id: '8', brandId: 'BR008', brandName: 'Vans', companyCode: '9036', plannerName: 'Mike Johnson', plannerEmail: 'mike.johnson@reliance.com', plannerMobile: '+91-98765-43212', status: 'Active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
 ]
 
 // Mock data for brand mappings
 const mockBrandMappings: BrandMapping[] = [
+  // Nike (John Doe) - All Shoppers Stop stores
   { id: '1', brandId: 'BR001', brandName: 'Nike', companyCode: '9030', sisPartnerName: 'Shoppers Stop', storeName: 'Andheri West Store', status: 'Active', createdAt: '2024-01-01' },
   { id: '2', brandId: 'BR001', brandName: 'Nike', companyCode: '9030', sisPartnerName: 'Shoppers Stop', storeName: 'Colaba Store', status: 'Active', createdAt: '2024-01-01' },
-  { id: '3', brandId: 'BR002', brandName: 'Adidas', companyCode: '9030', sisPartnerName: 'Shoppers Stop', storeName: 'Koramangala Store', status: 'Active', createdAt: '2024-01-01' },
-  { id: '4', brandId: 'BR003', brandName: 'Puma', companyCode: '9031', sisPartnerName: 'Shoppers Stop', storeName: 'Rajouri Garden Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '3', brandId: 'BR001', brandName: 'Nike', companyCode: '9030', sisPartnerName: 'Shoppers Stop', storeName: 'Koramangala Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '4', brandId: 'BR001', brandName: 'Nike', companyCode: '9030', sisPartnerName: 'Shoppers Stop', storeName: 'Rajouri Garden Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '5', brandId: 'BR001', brandName: 'Nike', companyCode: '9030', sisPartnerName: 'Shoppers Stop', storeName: 'Model Town Store', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Adidas (John Doe) - Selected Shoppers Stop stores
+  { id: '6', brandId: 'BR002', brandName: 'Adidas', companyCode: '9030', sisPartnerName: 'Shoppers Stop', storeName: 'Andheri West Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '7', brandId: 'BR002', brandName: 'Adidas', companyCode: '9030', sisPartnerName: 'Shoppers Stop', storeName: 'Koramangala Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '8', brandId: 'BR002', brandName: 'Adidas', companyCode: '9030', sisPartnerName: 'Shoppers Stop', storeName: 'Rajouri Garden Store', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Puma (John Doe) - All Shoppers Stop stores
+  { id: '9', brandId: 'BR003', brandName: 'Puma', companyCode: '9031', sisPartnerName: 'Shoppers Stop', storeName: 'Andheri West Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '10', brandId: 'BR003', brandName: 'Puma', companyCode: '9031', sisPartnerName: 'Shoppers Stop', storeName: 'Colaba Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '11', brandId: 'BR003', brandName: 'Puma', companyCode: '9031', sisPartnerName: 'Shoppers Stop', storeName: 'Koramangala Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '12', brandId: 'BR003', brandName: 'Puma', companyCode: '9031', sisPartnerName: 'Shoppers Stop', storeName: 'Rajouri Garden Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '13', brandId: 'BR003', brandName: 'Puma', companyCode: '9031', sisPartnerName: 'Shoppers Stop', storeName: 'Model Town Store', status: 'Active', createdAt: '2024-01-01' },
+  
+  // New Balance (John Doe) - Selected stores
+  { id: '14', brandId: 'BR006', brandName: 'New Balance', companyCode: '9034', sisPartnerName: 'Shoppers Stop', storeName: 'Andheri West Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '15', brandId: 'BR006', brandName: 'New Balance', companyCode: '9034', sisPartnerName: 'Shoppers Stop', storeName: 'Koramangala Store', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Reebok (Sarah Wilson) - All stores
+  { id: '16', brandId: 'BR004', brandName: 'Reebok', companyCode: '9032', sisPartnerName: 'Shoppers Stop', storeName: 'Andheri West Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '17', brandId: 'BR004', brandName: 'Reebok', companyCode: '9032', sisPartnerName: 'Shoppers Stop', storeName: 'Colaba Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '18', brandId: 'BR004', brandName: 'Reebok', companyCode: '9032', sisPartnerName: 'Shoppers Stop', storeName: 'Koramangala Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '19', brandId: 'BR004', brandName: 'Reebok', companyCode: '9032', sisPartnerName: 'Shoppers Stop', storeName: 'Rajouri Garden Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '20', brandId: 'BR004', brandName: 'Reebok', companyCode: '9032', sisPartnerName: 'Shoppers Stop', storeName: 'Model Town Store', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Under Armour (Sarah Wilson) - Selected stores
+  { id: '21', brandId: 'BR005', brandName: 'Under Armour', companyCode: '9033', sisPartnerName: 'Shoppers Stop', storeName: 'Andheri West Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '22', brandId: 'BR005', brandName: 'Under Armour', companyCode: '9033', sisPartnerName: 'Shoppers Stop', storeName: 'Rajouri Garden Store', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Converse (Mike Johnson) - All stores
+  { id: '23', brandId: 'BR007', brandName: 'Converse', companyCode: '9035', sisPartnerName: 'Shoppers Stop', storeName: 'Andheri West Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '24', brandId: 'BR007', brandName: 'Converse', companyCode: '9035', sisPartnerName: 'Shoppers Stop', storeName: 'Colaba Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '25', brandId: 'BR007', brandName: 'Converse', companyCode: '9035', sisPartnerName: 'Shoppers Stop', storeName: 'Koramangala Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '26', brandId: 'BR007', brandName: 'Converse', companyCode: '9035', sisPartnerName: 'Shoppers Stop', storeName: 'Rajouri Garden Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '27', brandId: 'BR007', brandName: 'Converse', companyCode: '9035', sisPartnerName: 'Shoppers Stop', storeName: 'Model Town Store', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Vans (Mike Johnson) - Selected stores
+  { id: '28', brandId: 'BR008', brandName: 'Vans', companyCode: '9036', sisPartnerName: 'Shoppers Stop', storeName: 'Colaba Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '29', brandId: 'BR008', brandName: 'Vans', companyCode: '9036', sisPartnerName: 'Shoppers Stop', storeName: 'Koramangala Store', status: 'Active', createdAt: '2024-01-01' },
+  { id: '30', brandId: 'BR008', brandName: 'Vans', companyCode: '9036', sisPartnerName: 'Shoppers Stop', storeName: 'Model Town Store', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Additional mappings for Central and Lifestyle partners
+  // Nike (John Doe) - Central stores
+  { id: '31', brandId: 'BR001', brandName: 'Nike', companyCode: '9030', sisPartnerName: 'Central', storeName: 'Central - Phoenix MarketCity', status: 'Active', createdAt: '2024-01-01' },
+  { id: '32', brandId: 'BR001', brandName: 'Nike', companyCode: '9030', sisPartnerName: 'Central', storeName: 'Central - Select City Walk', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Adidas (John Doe) - Central stores
+  { id: '33', brandId: 'BR002', brandName: 'Adidas', companyCode: '9030', sisPartnerName: 'Central', storeName: 'Central - Phoenix MarketCity', status: 'Active', createdAt: '2024-01-01' },
+  { id: '34', brandId: 'BR002', brandName: 'Adidas', companyCode: '9030', sisPartnerName: 'Central', storeName: 'Central - Forum Mall', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Puma (John Doe) - Lifestyle stores
+  { id: '35', brandId: 'BR003', brandName: 'Puma', companyCode: '9031', sisPartnerName: 'Lifestyle', storeName: 'Lifestyle - Ambience Mall', status: 'Active', createdAt: '2024-01-01' },
+  { id: '36', brandId: 'BR003', brandName: 'Puma', companyCode: '9031', sisPartnerName: 'Lifestyle', storeName: 'Lifestyle - Forum Mall', status: 'Active', createdAt: '2024-01-01' },
+  
+  // New Balance (John Doe) - Lifestyle stores
+  { id: '37', brandId: 'BR006', brandName: 'New Balance', companyCode: '9034', sisPartnerName: 'Lifestyle', storeName: 'Lifestyle - Ambience Mall', status: 'Active', createdAt: '2024-01-01' },
+  { id: '38', brandId: 'BR006', brandName: 'New Balance', companyCode: '9034', sisPartnerName: 'Lifestyle', storeName: 'Lifestyle - Select City Walk', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Reebok (Sarah Wilson) - Central stores
+  { id: '39', brandId: 'BR004', brandName: 'Reebok', companyCode: '9032', sisPartnerName: 'Central', storeName: 'Central - Phoenix MarketCity', status: 'Active', createdAt: '2024-01-01' },
+  { id: '40', brandId: 'BR004', brandName: 'Reebok', companyCode: '9032', sisPartnerName: 'Central', storeName: 'Central - Select City Walk', status: 'Active', createdAt: '2024-01-01' },
+  { id: '41', brandId: 'BR004', brandName: 'Reebok', companyCode: '9032', sisPartnerName: 'Central', storeName: 'Central - Forum Mall', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Under Armour (Sarah Wilson) - Lifestyle stores
+  { id: '42', brandId: 'BR005', brandName: 'Under Armour', companyCode: '9033', sisPartnerName: 'Lifestyle', storeName: 'Lifestyle - Ambience Mall', status: 'Active', createdAt: '2024-01-01' },
+  { id: '43', brandId: 'BR005', brandName: 'Under Armour', companyCode: '9033', sisPartnerName: 'Lifestyle', storeName: 'Lifestyle - Forum Mall', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Converse (Mike Johnson) - Central stores
+  { id: '44', brandId: 'BR007', brandName: 'Converse', companyCode: '9035', sisPartnerName: 'Central', storeName: 'Central - Phoenix MarketCity', status: 'Active', createdAt: '2024-01-01' },
+  { id: '45', brandId: 'BR007', brandName: 'Converse', companyCode: '9035', sisPartnerName: 'Central', storeName: 'Central - Select City Walk', status: 'Active', createdAt: '2024-01-01' },
+  { id: '46', brandId: 'BR007', brandName: 'Converse', companyCode: '9035', sisPartnerName: 'Central', storeName: 'Central - Forum Mall', status: 'Active', createdAt: '2024-01-01' },
+  
+  // Vans (Mike Johnson) - Lifestyle stores
+  { id: '47', brandId: 'BR008', brandName: 'Vans', companyCode: '9036', sisPartnerName: 'Lifestyle', storeName: 'Lifestyle - Forum Mall', status: 'Active', createdAt: '2024-01-01' },
+  { id: '48', brandId: 'BR008', brandName: 'Vans', companyCode: '9036', sisPartnerName: 'Lifestyle', storeName: 'Lifestyle - Select City Walk', status: 'Active', createdAt: '2024-01-01' },
 ]
 
 const SISAdmin = () => {
@@ -348,7 +491,71 @@ const SISAdmin = () => {
   const [expandedPartnerId, setExpandedPartnerId] = useState<number | null>(null)
   
   // Submission Formats state
-  const [submissionFormats, setSubmissionFormats] = useState<SubmissionFormat[]>([])
+  const [submissionFormats, setSubmissionFormats] = useState<SubmissionFormat[]>([
+    // Sample submission format for Shoppers Stop
+    {
+      id: 'format_1',
+      name: 'Standard v1',
+      description: 'Standard sales data submission format',
+      partnerId: 1,
+      partnerName: 'Shoppers Stop',
+      columns: [
+        { id: 'col_1', columnName: 'Transaction Date', dataType: 'Date', isMandatory: true, description: 'Date of the transaction', sampleValue: '2024-01-15' },
+        { id: 'col_2', columnName: 'Store Code', dataType: 'Text', isMandatory: true, description: 'Unique store identifier', sampleValue: 'SS001' },
+        { id: 'col_3', columnName: 'Store Name', dataType: 'Text', isMandatory: true, description: 'Name of the store', sampleValue: 'Shoppers Stop - Andheri' },
+        { id: 'col_4', columnName: 'Brand Code', dataType: 'Text', isMandatory: true, description: 'Brand identifier code', sampleValue: 'BR001' },
+        { id: 'col_5', columnName: 'Product SKU', dataType: 'Text', isMandatory: true, description: 'Product SKU code', sampleValue: 'SKU001' },
+        { id: 'col_6', columnName: 'Quantity Sold', dataType: 'Numeric', isMandatory: true, description: 'Number of units sold', sampleValue: '25' },
+        { id: 'col_7', columnName: 'Unit Price', dataType: 'Currency', isMandatory: true, description: 'Price per unit', sampleValue: '1500.00' },
+        { id: 'col_8', columnName: 'Total Amount', dataType: 'Currency', isMandatory: true, description: 'Total transaction amount', sampleValue: '37500.00' },
+        { id: 'col_9', columnName: 'Discount %', dataType: 'Percentage', isMandatory: false, description: 'Discount percentage applied', sampleValue: '10%' },
+        { id: 'col_10', columnName: 'Payment Method', dataType: 'Text', isMandatory: false, description: 'Method of payment', sampleValue: 'Card' },
+      ],
+      createdAt: '2024-01-01T00:00:00Z',
+      isActive: true
+    },
+    // Sample submission format for Central
+    {
+      id: 'format_2',
+      name: 'Central Format v2',
+      description: 'Central Retail Corporation submission format',
+      partnerId: 2,
+      partnerName: 'Central',
+      columns: [
+        { id: 'col_11', columnName: 'Date', dataType: 'Date', isMandatory: true, description: 'Transaction date', sampleValue: '2024-01-15' },
+        { id: 'col_12', columnName: 'Store ID', dataType: 'Text', isMandatory: true, description: 'Store identifier', sampleValue: 'CENT001' },
+        { id: 'col_13', columnName: 'Location', dataType: 'Text', isMandatory: true, description: 'Store location', sampleValue: 'Phoenix MarketCity' },
+        { id: 'col_14', columnName: 'Brand', dataType: 'Text', isMandatory: true, description: 'Brand name', sampleValue: 'Nike' },
+        { id: 'col_15', columnName: 'SKU', dataType: 'Text', isMandatory: true, description: 'Product SKU', sampleValue: 'NIKE001' },
+        { id: 'col_16', columnName: 'Qty', dataType: 'Numeric', isMandatory: true, description: 'Quantity sold', sampleValue: '15' },
+        { id: 'col_17', columnName: 'Value', dataType: 'Currency', isMandatory: true, description: 'Transaction value', sampleValue: '22500.00' },
+        { id: 'col_18', columnName: 'MRP', dataType: 'Currency', isMandatory: true, description: 'Maximum retail price', sampleValue: '25000.00' },
+        { id: 'col_19', columnName: 'Discount', dataType: 'Currency', isMandatory: true, description: 'Discount amount', sampleValue: '2500.00' },
+      ],
+      createdAt: '2024-01-01T00:00:00Z',
+      isActive: true
+    },
+    // Sample submission format for Lifestyle
+    {
+      id: 'format_3',
+      name: 'Lifestyle Format v1',
+      description: 'Lifestyle International submission format',
+      partnerId: 3,
+      partnerName: 'Lifestyle',
+      columns: [
+        { id: 'col_20', columnName: 'Transaction Date', dataType: 'Date', isMandatory: true, description: 'Date of transaction', sampleValue: '2024-01-15' },
+        { id: 'col_21', columnName: 'Store ID', dataType: 'Text', isMandatory: true, description: 'Store identifier', sampleValue: 'LIFE001' },
+        { id: 'col_22', columnName: 'Store Name', dataType: 'Text', isMandatory: true, description: 'Store name', sampleValue: 'Lifestyle - Connaught Place' },
+        { id: 'col_23', columnName: 'Brand Code', dataType: 'Text', isMandatory: true, description: 'Brand code', sampleValue: 'BR002' },
+        { id: 'col_24', columnName: 'Product Code', dataType: 'Text', isMandatory: true, description: 'Product code', sampleValue: 'PROD001' },
+        { id: 'col_25', columnName: 'Units', dataType: 'Numeric', isMandatory: true, description: 'Units sold', sampleValue: '30' },
+        { id: 'col_26', columnName: 'Net Sales', dataType: 'Currency', isMandatory: true, description: 'Net sales amount', sampleValue: '30000.00' },
+        { id: 'col_27', columnName: 'Gross Sales', dataType: 'Currency', isMandatory: true, description: 'Gross sales amount', sampleValue: '36000.00' },
+      ],
+      createdAt: '2024-01-01T00:00:00Z',
+      isActive: true
+    }
+  ])
   const [formatDialogOpen, setFormatDialogOpen] = useState(false)
   const [editingFormat, setEditingFormat] = useState<SubmissionFormat | null>(null)
   const [formatColumns, setFormatColumns] = useState<FormatColumn[]>([])
@@ -470,6 +677,52 @@ const SISAdmin = () => {
             <Typography variant="body2" color="text.secondary">Detected columns: {incomingHeaders.length}</Typography>
           </Grid>
         </Grid>
+
+        {/* Mapping Summary */}
+        <Box sx={{ mb: 3 }}>
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={6} md={3}>
+              <Card variant="outlined" sx={{ p: 2, textAlign: 'center' }}>
+                <Typography variant="h6" color="primary.main">
+                  {FINAL_FIELDS.length}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Total Fields Available
+                </Typography>
+              </Card>
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <Card variant="outlined" sx={{ p: 2, textAlign: 'center' }}>
+                <Typography variant="h6" color="success.main">
+                  {list.filter(m => m.sourceType === 'Partner File' && m.finalField).length}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Mapped from Partner File
+                </Typography>
+              </Card>
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <Card variant="outlined" sx={{ p: 2, textAlign: 'center' }}>
+                <Typography variant="h6" color="info.main">
+                  {list.filter(m => m.sourceType !== 'Partner File' && m.sourceType && m.sourceField).length}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Mapped from Master Data
+                </Typography>
+              </Card>
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <Card variant="outlined" sx={{ p: 2, textAlign: 'center' }}>
+                <Typography variant="h6" color="warning.main">
+                  {FINAL_FIELDS.length - list.filter(m => m.finalField && (m.sourceType === 'Partner File' ? m.sourceField : m.sourceField)).length}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Unmapped Fields
+                </Typography>
+              </Card>
+            </Grid>
+          </Grid>
+        </Box>
         <TableContainer component={Paper}>
           <Table size="small">
             <TableHead>
@@ -516,57 +769,200 @@ const SISAdmin = () => {
         <Box sx={{ mt: 3 }}>
           <Typography variant="subtitle1" gutterBottom>Master-derived fields</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-            Map any remaining final fields to Item Master or Brand Master attributes.
+            Map any remaining final fields to Item Master, Brand Master, Partner Master, or Partner Submission Format attributes. 
+            Select a source type to see available fields in the dropdown.
           </Typography>
           <TableContainer component={Paper}>
             <Table size="small">
               <TableHead>
                 <TableRow>
                   <TableCell>Final Field</TableCell>
+                  <TableCell>Data Type</TableCell>
+                  <TableCell>Required</TableCell>
                   <TableCell>Source Type</TableCell>
                   <TableCell>Master Field Name</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {FINAL_FIELDS.map(ff => {
+                  const fieldInfo = masterDataFormat.find(f => f.columnName === ff)
                   const existing = list.find(m => m.finalField === ff && m.sourceType !== 'Partner File')
                   const selectedType = existing?.sourceType || ''
                   const sourceField = existing?.sourceField || ''
                   const handleTypeChange = (val: SourceType) => {
                     if (!val) return
-                    if (existing) {
-                      updateFieldMappingRow(existing.id, 'sourceType', val)
+                    
+                    // Re-find existing mapping to ensure we have fresh data
+                    const currentList = fieldMappings[activePartner] || []
+                    const currentExisting = currentList.find(m => m.finalField === ff && m.sourceType !== 'Partner File')
+                    
+                    if (currentExisting) {
+                      // Update both source type and clear source field in one operation
+                      const updated = currentList.map(r => 
+                        r.id === currentExisting.id 
+                          ? { ...r, sourceType: val, sourceField: '' } 
+                          : r
+                      )
+                      setFieldMappings(prev => ({ ...prev, [activePartner]: updated }))
                     } else {
                       const next: FieldMappingRow = { id: `${Date.now()}_${ff}`, finalField: ff, sourceType: val, sourceField: '' }
-                      setFieldMappings(prev => ({ ...prev, [activePartner]: [...list, next] }))
+                      setFieldMappings(prev => ({ ...prev, [activePartner]: [...currentList, next] }))
                     }
                   }
                   const handleFieldChange = (val: string) => {
-                    if (existing) {
-                      updateFieldMappingRow(existing.id, 'sourceField', val)
+                    // Re-find existing mapping to ensure we have fresh data
+                    const currentList = fieldMappings[activePartner] || []
+                    const currentExisting = currentList.find(m => m.finalField === ff && m.sourceType !== 'Partner File')
+                    
+                    if (currentExisting) {
+                      updateFieldMappingRow(currentExisting.id, 'sourceField', val)
                     } else {
                       // Default to Item Master if not chosen yet
                       const next: FieldMappingRow = { id: `${Date.now()}_${ff}`, finalField: ff, sourceType: 'Item Master', sourceField: val }
-                      setFieldMappings(prev => ({ ...prev, [activePartner]: [...list, next] }))
+                      setFieldMappings(prev => ({ ...prev, [activePartner]: [...currentList, next] }))
                     }
                   }
                   return (
                     <TableRow key={`master-${ff}`}>
-                      <TableCell sx={{ minWidth: 200 }}>{ff}</TableCell>
+                      <TableCell sx={{ minWidth: 200 }}>
+                        <Box>
+                          <Typography variant="body2" fontWeight="medium">{ff}</Typography>
+                          {fieldInfo?.sampleData1 && (
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              Sample: {fieldInfo.sampleData1}
+                            </Typography>
+                          )}
+                        </Box>
+                      </TableCell>
+                      <TableCell sx={{ minWidth: 120 }}>
+                        <Chip 
+                          label={fieldInfo?.dataType || 'Text'} 
+                          color={getDataTypeColor(fieldInfo?.dataType || 'Text')}
+                          size="small"
+                          variant="outlined"
+                        />
+                      </TableCell>
+                      <TableCell sx={{ minWidth: 100 }}>
+                        <Chip 
+                          label={fieldInfo?.required ? 'Required' : 'Optional'} 
+                          color={fieldInfo?.required ? 'error' : 'default'}
+                          size="small"
+                          variant={fieldInfo?.required ? 'filled' : 'outlined'}
+                        />
+                      </TableCell>
                       <TableCell sx={{ minWidth: 180 }}>
                         <FormControl size="small" fullWidth>
                           <InputLabel id={`mst-src-${ff}`}>Source Type</InputLabel>
-                          <Select labelId={`mst-src-${ff}`} label="Source Type" value={selectedType} onChange={(e) => handleTypeChange(e.target.value as SourceType)}>
+                          <Select 
+                            labelId={`mst-src-${ff}`} 
+                            label="Source Type" 
+                            value={selectedType} 
+                            onChange={(e) => handleTypeChange(e.target.value as SourceType)}
+                          >
                             <MenuItem value="">
                               <em>Unmapped</em>
                             </MenuItem>
-                            <MenuItem value="Item Master">Item Master</MenuItem>
-                            <MenuItem value="Brand Master">Brand Master</MenuItem>
+                            <MenuItem value="Item Master">
+                              Item Master ({ITEM_MASTER_FIELDS.length} fields)
+                            </MenuItem>
+                            <MenuItem value="Brand Master">
+                              Brand Master ({BRAND_MASTER_FIELDS.length} fields)
+                            </MenuItem>
+                            <MenuItem value="Partner Master">
+                              Partner Master ({PARTNER_MASTER_FIELDS.length} fields)
+                            </MenuItem>
+                            <MenuItem value="Partner Submission Format">
+                              Partner Submission Format ({getSubmissionFormatFields(activePartner, submissionFormats).length} fields)
+                            </MenuItem>
                           </Select>
                         </FormControl>
                       </TableCell>
                       <TableCell>
-                        <TextField size="small" fullWidth placeholder={selectedType === 'Brand Master' ? 'e.g., plannerName' : 'e.g., hsnCode, gstRate'} value={sourceField} onChange={(e) => handleFieldChange(e.target.value)} />
+                        {selectedType ? (
+                          <FormControl size="small" fullWidth>
+                            <InputLabel id={`mst-field-${ff}`}>Master Field</InputLabel>
+                            <Select 
+                              labelId={`mst-field-${ff}`} 
+                              label="Master Field" 
+                              value={sourceField} 
+                              onChange={(e) => handleFieldChange(e.target.value)}
+                            >
+                              <MenuItem value="">
+                                <em>Select Field</em>
+                              </MenuItem>
+                              {selectedType === 'Item Master' 
+                                ? ITEM_MASTER_FIELDS.map(field => (
+                                    <MenuItem key={field.value} value={field.value}>
+                                      <Box>
+                                        <Typography variant="body2" fontWeight="medium">
+                                          {field.label}
+                                        </Typography>
+                                        <Typography variant="caption" color="text.secondary">
+                                          {field.description}
+                                        </Typography>
+                                      </Box>
+                                    </MenuItem>
+                                  ))
+                                : selectedType === 'Brand Master'
+                                ? BRAND_MASTER_FIELDS.map(field => (
+                                    <MenuItem key={field.value} value={field.value}>
+                                      <Box>
+                                        <Typography variant="body2" fontWeight="medium">
+                                          {field.label}
+                                        </Typography>
+                                        <Typography variant="caption" color="text.secondary">
+                                          {field.description}
+                                        </Typography>
+                                      </Box>
+                                    </MenuItem>
+                                  ))
+                                : selectedType === 'Partner Master'
+                                ? PARTNER_MASTER_FIELDS.map(field => (
+                                    <MenuItem key={field.value} value={field.value}>
+                                      <Box>
+                                        <Typography variant="body2" fontWeight="medium">
+                                          {field.label}
+                                        </Typography>
+                                        <Typography variant="caption" color="text.secondary">
+                                          {field.description}
+                                        </Typography>
+                                      </Box>
+                                    </MenuItem>
+                                  ))
+                                : selectedType === 'Partner Submission Format'
+                                ? getSubmissionFormatFields(activePartner, submissionFormats).map(field => (
+                                    <MenuItem key={field.value} value={field.value}>
+                                      <Box>
+                                        <Typography variant="body2" fontWeight="medium">
+                                          {field.label}
+                                        </Typography>
+                                        <Typography variant="caption" color="text.secondary">
+                                          {field.description}
+                                        </Typography>
+                                        {field.isMandatory && (
+                                          <Chip 
+                                            label="Required" 
+                                            size="small" 
+                                            color="error" 
+                                            sx={{ ml: 1, height: 16, fontSize: '0.65rem' }}
+                                          />
+                                        )}
+                                      </Box>
+                                    </MenuItem>
+                                  ))
+                                : null
+                              }
+                            </Select>
+                          </FormControl>
+                        ) : (
+                          <TextField 
+                            size="small" 
+                            fullWidth 
+                            placeholder="Select source type first" 
+                            disabled 
+                            value=""
+                          />
+                        )}
                       </TableCell>
                     </TableRow>
                   )
@@ -745,6 +1141,8 @@ const SISAdmin = () => {
           contact: '',
           dataFormat: 'Standard v1',
           submissionFrequency: 'Weekly',
+          status: 'Inactive', // New partners start as inactive
+          hasSalesDataFormat: false, // No sales data format initially
           stores: [store],
         })
       } else {
@@ -837,15 +1235,20 @@ const SISAdmin = () => {
       }
       setSubmissionFormats([...submissionFormats, newFormat])
       
-      // Update the partner's dataFormat field
+      // Update the partner's dataFormat field and activate partner
       if (partnerId > 0) {
         const updatedPartners = partners.map(p => 
-          p.id === partnerId ? { ...p, dataFormat: formatName } : p
+          p.id === partnerId ? { 
+            ...p, 
+            dataFormat: formatName,
+            status: 'Active' as 'Active' | 'Inactive',
+            hasSalesDataFormat: true
+          } : p
         )
         setPartners(updatedPartners)
       }
       
-      setSnackbar({ open: true, message: 'Submission format created successfully!', severity: 'success' })
+      setSnackbar({ open: true, message: 'Submission format created successfully! Partner has been activated.', severity: 'success' })
     } else {
       // Update existing format
       const updated = submissionFormats.map(f => 
@@ -860,10 +1263,15 @@ const SISAdmin = () => {
       )
       setSubmissionFormats(updated)
       
-      // Update the partner's dataFormat field
+      // Update the partner's dataFormat field and ensure it's active
       if (partnerId > 0) {
         const updatedPartners = partners.map(p => 
-          p.id === partnerId ? { ...p, dataFormat: formatName } : p
+          p.id === partnerId ? { 
+            ...p, 
+            dataFormat: formatName,
+            status: 'Active' as 'Active' | 'Inactive',
+            hasSalesDataFormat: true
+          } : p
         )
         setPartners(updatedPartners)
       }
@@ -1103,14 +1511,6 @@ const SISAdmin = () => {
           >
             Clear Imported
           </Button>
-          <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => handleOpenDialog('Partner')}
-          >
-            Add Partner
-          </Button>
         </Box>
       </Box>
       
@@ -1118,10 +1518,11 @@ const SISAdmin = () => {
         <Table sx={{ minWidth: 1200 }}>
           <TableHead>
             <TableRow sx={{ bgcolor: 'grey.50' }}>
-              <TableCell sx={{ fontWeight: 600, minWidth: 300 }}>Partner Name</TableCell>
+              <TableCell sx={{ fontWeight: 600, minWidth: 250 }}>Partner Name</TableCell>
               <TableCell sx={{ fontWeight: 600, minWidth: 200 }} align="center">Submission Format</TableCell>
               <TableCell sx={{ fontWeight: 600, minWidth: 150 }} align="center">Frequency</TableCell>
               <TableCell sx={{ fontWeight: 600, minWidth: 120 }} align="center">Stores</TableCell>
+              <TableCell sx={{ fontWeight: 600, minWidth: 150 }} align="center">Status</TableCell>
               <TableCell sx={{ fontWeight: 600, minWidth: 100 }} align="center">Actions</TableCell>
             </TableRow>
           </TableHead>
@@ -1129,7 +1530,7 @@ const SISAdmin = () => {
             {partners.map((partner) => (
               <React.Fragment key={partner.id}>
                 <TableRow hover sx={{ '&:hover': { bgcolor: 'action.hover' } }}>
-                  <TableCell colSpan={5} sx={{ border: 'none', py: 1 }}>
+                  <TableCell sx={{ border: 'none', py: 1 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1 }}>
                       <IconButton
                         size="small"
@@ -1143,64 +1544,66 @@ const SISAdmin = () => {
                         {expandedPartnerId === partner.id ? <ArrowUpIcon /> : <ArrowDownIcon />}
                       </IconButton>
                       
-                      <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 0 }}>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                         {partner.partnerName}
                       </Typography>
-                      
-                      <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', minWidth: 'fit-content' }}>
-                        <Button
-                          variant={partner.dataFormat ? "outlined" : "text"}
-                          size="small"
-                          onClick={() => handleOpenFormatDialog(undefined, partner)}
-                          sx={{ 
-                            minWidth: 'fit-content',
-                            textTransform: 'none',
-                            fontSize: '0.75rem',
-                            color: partner.dataFormat ? 'primary.main' : 'text.secondary'
-                          }}
-                        >
-                          {partner.dataFormat || 'Set Format'}
-                        </Button>
-                        <Chip 
-                          label={partner.submissionFrequency} 
-                          color="info" 
-                          size="small" 
-                          variant="outlined"
-                        />
-                        <Chip 
-                          label={`${partner.stores.length} store${partner.stores.length !== 1 ? 's' : ''}`} 
-                          color="primary" 
-                          size="small" 
-                        />
-                      </Box>
-                      
-                      <Box sx={{ display: 'flex', gap: 0.5, ml: 1 }}>
-                        <IconButton 
-                          size="small" 
-                          onClick={() => handleOpenDialog('Partner', partner)}
-                          sx={{ 
-                            color: 'primary.main',
-                            '&:hover': { bgcolor: 'primary.light', color: 'white' }
-                          }}
-                        >
-                          <EditIcon fontSize="small" />
-                        </IconButton>
-                        <IconButton 
-                          size="small" 
-                          onClick={() => handleDelete(partner.id)}
-                          sx={{ 
-                            color: 'error.main',
-                            '&:hover': { bgcolor: 'error.light', color: 'white' }
-                          }}
-                        >
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      </Box>
+                    </Box>
+                  </TableCell>
+                  <TableCell align="center" sx={{ border: 'none', py: 1 }}>
+                    <Button
+                      variant={partner.dataFormat ? "outlined" : "text"}
+                      size="small"
+                      onClick={() => handleOpenFormatDialog(undefined, partner)}
+                      sx={{ 
+                        minWidth: 'fit-content',
+                        textTransform: 'none',
+                        fontSize: '0.75rem',
+                        color: partner.dataFormat ? 'primary.main' : 'text.secondary'
+                      }}
+                    >
+                      {partner.dataFormat || 'Set Format'}
+                    </Button>
+                  </TableCell>
+                  <TableCell align="center" sx={{ border: 'none', py: 1 }}>
+                    <Chip 
+                      label={partner.submissionFrequency} 
+                      color="info" 
+                      size="small" 
+                      variant="outlined"
+                    />
+                  </TableCell>
+                  <TableCell align="center" sx={{ border: 'none', py: 1 }}>
+                    <Chip 
+                      label={`${partner.stores.length} store${partner.stores.length !== 1 ? 's' : ''}`} 
+                      color="primary" 
+                      size="small" 
+                    />
+                  </TableCell>
+                  <TableCell align="center" sx={{ border: 'none', py: 1 }}>
+                    <Chip 
+                      label={partner.status} 
+                      color={partner.status === 'Active' ? 'success' : 'default'}
+                      size="small" 
+                      variant={partner.status === 'Active' ? 'filled' : 'outlined'}
+                    />
+                  </TableCell>
+                  <TableCell align="center" sx={{ border: 'none', py: 1 }}>
+                    <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
+                      <IconButton 
+                        size="small" 
+                        onClick={() => handleOpenDialog('Partner', partner)}
+                        sx={{ 
+                          color: 'primary.main',
+                          '&:hover': { bgcolor: 'primary.light', color: 'white' }
+                        }}
+                      >
+                        <EditIcon fontSize="small" />
+                      </IconButton>
                     </Box>
                   </TableCell>
                 </TableRow>
                 <TableRow>
-                  <TableCell style={{ paddingBottom: 0, paddingTop: 0, border: 'none' }} colSpan={5}>
+                  <TableCell style={{ paddingBottom: 0, paddingTop: 0, border: 'none' }} colSpan={6}>
                     <Collapse in={expandedPartnerId === partner.id} timeout="auto" unmountOnExit>
                       <Box sx={{ mx: 4, mb: 2, mt: 1 }}>
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
@@ -1916,20 +2319,12 @@ const SISAdmin = () => {
   }
 
   return (
-    <Box sx={{ width: '100%', maxWidth: 'none' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-        <Avatar sx={{ bgcolor: 'primary.main', mr: 2 }}>
-          <SettingsIcon />
-        </Avatar>
-        <Box>
-          <Typography variant="h4" gutterBottom>
-            SIS Admin
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            Master data management and system configuration
-          </Typography>
-        </Box>
-      </Box>
+    <PageLayout
+      header={{
+        title: "SIS Admin",
+        subtitle: "Master data management and system configuration"
+      }}
+    >
 
       <Card sx={{ width: '100%' }}>
         <CardContent sx={{ p: { xs: 2, sm: 3, md: 4 } }}>
@@ -2475,7 +2870,7 @@ const SISAdmin = () => {
           {snackbar.message}
         </Alert>
       </Snackbar>
-    </Box>
+    </PageLayout>
   )
 }
 

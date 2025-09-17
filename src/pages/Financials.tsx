@@ -1,6 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Box, Typography, Card, CardContent, Grid, Chip, Stack, TextField, InputAdornment, MenuItem, Select, FormControl, InputLabel, Table, TableHead, TableRow, TableCell, TableBody, TableSortLabel, TableContainer, Paper, Button, Accordion, AccordionSummary, AccordionDetails } from '@mui/material'
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import { 
+  Box, Typography, Card, CardContent, Grid, Chip, Stack, TextField, 
+  InputAdornment, MenuItem, Select, FormControl, InputLabel, Table, 
+  TableHead, TableRow, TableCell, TableBody, TableSortLabel, TableContainer, 
+  Paper, Button, Accordion, AccordionSummary, AccordionDetails, Avatar,
+  IconButton, Tooltip
+} from '@mui/material'
+import PageLayout from '../layouts/PageLayout'
+import { 
+  ExpandMore as ExpandMoreIcon, 
+  Business as BusinessIcon,
+  Store as StoreIcon,
+  TrendingUp as TrendingUpIcon,
+  Warning as WarningIcon,
+  CheckCircle as CheckCircleIcon,
+  Error as ErrorIcon,
+  Schedule as ScheduleIcon,
+  Person as PersonIcon,
+  Refresh as RefreshIcon,
+  CloudDownload as DownloadIcon,
+  Assessment as AssessmentIcon,
+} from '@mui/icons-material'
 
 type UploadRow = {
   id: string
@@ -34,6 +54,22 @@ type ScheduleRow = {
   plannerName?: string
   period?: string
   canReconcile: boolean
+  reconciliationStatus: 'Not Ready' | 'Ready' | 'In Progress' | 'Completed'
+  monthlyReconciliationDue?: string
+}
+
+type MonthlyReconciliation = {
+  id: string
+  month: string
+  year: number
+  status: 'Pending' | 'In Progress' | 'Completed' | 'Overdue'
+  dueDate: string
+  completedDate?: string
+  totalSubmissions: number
+  reconciledSubmissions: number
+  partnerCount: number
+  storeCount: number
+  brandCount: number
 }
 
 const addDays = (d: Date, days: number) => {
@@ -58,6 +94,10 @@ const Financials = () => {
   const [items, setItems] = useState<any[]>([])
   const [fieldMappings, setFieldMappings] = useState<any | null>(null)
   const [dataFormatColumns, setDataFormatColumns] = useState<string[]>([])
+  const [selectedMonth, setSelectedMonth] = useState<string>('all')
+  const [brandFilter, setBrandFilter] = useState<string>('all')
+  const [frequencyFilter, setFrequencyFilter] = useState<string>('all')
+  const [statusFilter, setStatusFilter] = useState<string>('all')
 
   useEffect(() => {
     const load = () => {
@@ -210,6 +250,68 @@ const Financials = () => {
     return Array.from(set)
   }, [rows])
 
+  const brandOptions = useMemo(() => {
+    const set = new Set<string>()
+    rows.forEach(r => {
+      r.brandNames.forEach(brand => set.add(brand))
+    })
+    return Array.from(set)
+  }, [rows])
+
+  const frequencyOptions = useMemo(() => {
+    return ['Daily', 'Weekly', 'Monthly', 'Quarterly']
+  }, [])
+
+  const statusOptions = useMemo(() => {
+    return ['On time', 'Due today', 'Overdue', 'No data']
+  }, [])
+
+  // Generate monthly reconciliations
+  const generateMonthlyReconciliations = useMemo(() => {
+    const reconciliations: MonthlyReconciliation[] = []
+    const currentDate = new Date()
+    
+    // Generate reconciliations for current and previous 6 months
+    for (let i = 0; i < 7; i++) {
+      const monthDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1)
+      const monthName = monthDate.toLocaleString('default', { month: 'long' })
+      const year = monthDate.getFullYear()
+      
+      // Monthly reconciliation is due on the 5th of the following month
+      const dueDate = new Date(year, monthDate.getMonth() + 1, 5)
+      const isOverdue = currentDate > dueDate && i === 0
+      const isCurrentMonth = i === 0
+      
+      // Calculate submission counts for this month
+      const monthStart = new Date(year, monthDate.getMonth(), 1)
+      const monthEnd = new Date(year, monthDate.getMonth() + 1, 0, 23, 59, 59)
+      
+      const monthSubmissions = rows.filter(r => {
+        const uploadDate = new Date(r.uploadedAt)
+        return uploadDate >= monthStart && uploadDate <= monthEnd
+      })
+      
+      const uniquePartners = new Set(monthSubmissions.map(s => s.partnerName))
+      const uniqueStores = new Set(monthSubmissions.flatMap(s => s.storeNames))
+      const uniqueBrands = new Set(monthSubmissions.flatMap(s => s.brandNames))
+      
+      reconciliations.push({
+        id: `recon_${year}_${monthDate.getMonth() + 1}`,
+        month: monthName,
+        year,
+        status: isOverdue ? 'Overdue' : isCurrentMonth ? 'Pending' : 'Completed',
+        dueDate: dueDate.toISOString(),
+        totalSubmissions: monthSubmissions.length,
+        reconciledSubmissions: 0, // This would be calculated based on actual reconciliation status
+        partnerCount: uniquePartners.size,
+        storeCount: uniqueStores.size,
+        brandCount: uniqueBrands.size
+      })
+    }
+    
+    return reconciliations
+  }, [rows])
+
   // Build schedule rows from Admin brand mappings (Partner x Store x Brand), paired with last upload from rows
   const scheduleRows = useMemo<ScheduleRow[]>(() => {
     const now = new Date()
@@ -237,6 +339,12 @@ const Financials = () => {
       return undefined
     }
 
+    // Calculate monthly reconciliation due date (5th of following month)
+    const getMonthlyReconciliationDue = (date: Date): string => {
+      const nextMonth = new Date(date.getFullYear(), date.getMonth() + 1, 5)
+      return nextMonth.toISOString()
+    }
+
     const list: ScheduleRow[] = (brandMappings || []).map((m: any, idx: number) => {
       const partner = String(m.sisPartnerName)
       const store = String(m.storeName)
@@ -255,6 +363,7 @@ const Financials = () => {
         else if (next >= startOfToday && next <= endOfToday) status = 'Due today'
         else status = 'On time'
       }
+      
       // Build period label
       let period: string | undefined
       if (freq === 'Weekly') {
@@ -276,6 +385,20 @@ const Financials = () => {
         if (ref) period = `${ref.toLocaleString(undefined, { month: 'short' })} ${ref.getFullYear()}`
       }
 
+      // Determine reconciliation status
+      let reconciliationStatus: ScheduleRow['reconciliationStatus'] = 'Not Ready'
+      if (last) {
+        const currentMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+        const lastUploadMonth = new Date(lastDate!.getFullYear(), lastDate!.getMonth(), 1)
+        
+        // Check if this submission is from current month and ready for reconciliation
+        if (lastUploadMonth.getTime() === currentMonth.getTime()) {
+          reconciliationStatus = 'Ready'
+        } else if (lastUploadMonth < currentMonth) {
+          reconciliationStatus = 'Completed' // Previous month data
+        }
+      }
+
       return {
         id: String(idx + 1),
         partnerName: partner,
@@ -288,6 +411,8 @@ const Financials = () => {
         plannerName: (brands.find((b: any) => String(b.brandName) === brand)?.plannerName) || last?.plannerName,
         period,
         canReconcile: !!last,
+        reconciliationStatus,
+        monthlyReconciliationDue: lastDate ? getMonthlyReconciliationDue(lastDate) : undefined,
       }
     })
 
@@ -306,11 +431,14 @@ const Financials = () => {
     const q = query.trim().toLowerCase()
     const arr = scheduleRows.filter(r => {
       const matchesPartner = partnerFilter === 'all' || r.partnerName === partnerFilter
+      const matchesBrand = brandFilter === 'all' || r.brandName === brandFilter
+      const matchesFrequency = frequencyFilter === 'all' || r.frequency === frequencyFilter
+      const matchesStatus = statusFilter === 'all' || r.status === statusFilter
       const matchesQuery = q === '' ||
         r.partnerName.toLowerCase().includes(q) ||
         r.storeName.toLowerCase().includes(q) ||
         r.brandName.toLowerCase().includes(q)
-      return matchesPartner && matchesQuery
+      return matchesPartner && matchesBrand && matchesFrequency && matchesStatus && matchesQuery
     })
     const sorted = [...arr].sort((a, b) => {
       const dir = order === 'asc' ? 1 : -1
@@ -324,31 +452,59 @@ const Financials = () => {
       return String(av ?? '').localeCompare(String(bv ?? '')) * dir
     })
     return sorted
-  }, [scheduleRows, partnerFilter, query, orderBy, order])
+  }, [scheduleRows, partnerFilter, brandFilter, frequencyFilter, statusFilter, query, orderBy, order])
 
   return (
-    <Box>
-      <Typography variant="h5" gutterBottom>
-        Finance: Uploads Tracker
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Monitor planner submissions by SIS Partner • Store • Brand combination.
-      </Typography>
+    <PageLayout
+      header={{
+        title: "Financial Reconciliation",
+        subtitle: "Monitor and reconcile planner submissions across all SIS Partners, Stores, and Brands",
+        action: (
+          <FormControl size="small" sx={{ minWidth: 150 }}>
+            <InputLabel id="month-filter-label">Filter by Month</InputLabel>
+            <Select
+              labelId="month-filter-label"
+              label="Filter by Month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+            >
+              <MenuItem value="all">All Months</MenuItem>
+              {generateMonthlyReconciliations.map((recon) => (
+                <MenuItem key={recon.id} value={recon.id}>
+                  {recon.month} {recon.year}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        )
+      }}
+    >
 
+
+
+      {/* Enhanced Filtering Section */}
       <Card sx={{ mb: 2 }}>
         <CardContent>
-          <Grid container spacing={1} alignItems="center">
-            <Grid item xs={12} md={5}>
+          <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <TrendingUpIcon color="primary" />
+            Filter & Search
+          </Typography>
+          <Grid container spacing={2} alignItems="center">
+            <Grid item xs={12} sm={6} md={3}>
               <TextField
                 fullWidth
                 placeholder="Search partner, store, brand, or file"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                InputProps={{ startAdornment: <InputAdornment position="start">🔎</InputAdornment> }}
+                InputProps={{ 
+                  startAdornment: <InputAdornment position="start">🔎</InputAdornment> 
+                }}
+                variant="outlined"
+                size="small"
               />
             </Grid>
-            <Grid item xs={12} md={5}>
-              <FormControl fullWidth>
+            <Grid item xs={12} sm={6} md={3}>
+              <FormControl fullWidth size="small">
                 <InputLabel id="partner-filter-label">Filter by Partner</InputLabel>
                 <Select
                   labelId="partner-filter-label"
@@ -361,19 +517,105 @@ const Financials = () => {
                 </Select>
               </FormControl>
             </Grid>
-            <Grid item xs={12} md={2}>
-              <Button fullWidth variant="outlined" onClick={() => {
-                // Force reload from localStorage
-                const event = new StorageEvent('storage', { key: LOCAL_STORAGE_KEY })
-                window.dispatchEvent(event)
-              }}>Refresh</Button>
+            <Grid item xs={12} sm={6} md={3}>
+              <FormControl fullWidth size="small">
+                <InputLabel id="brand-filter-label">Filter by Brand</InputLabel>
+                <Select
+                  labelId="brand-filter-label"
+                  label="Filter by Brand"
+                  value={brandFilter}
+                  onChange={(e) => setBrandFilter(e.target.value)}
+                >
+                  <MenuItem value="all">All Brands</MenuItem>
+                  {brandOptions.map(b => <MenuItem key={b} value={b}>{b}</MenuItem>)}
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <FormControl fullWidth size="small">
+                <InputLabel id="frequency-filter-label">Filter by Frequency</InputLabel>
+                <Select
+                  labelId="frequency-filter-label"
+                  label="Filter by Frequency"
+                  value={frequencyFilter}
+                  onChange={(e) => setFrequencyFilter(e.target.value)}
+                >
+                  <MenuItem value="all">All Frequencies</MenuItem>
+                  {frequencyOptions.map(f => <MenuItem key={f} value={f}>{f}</MenuItem>)}
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <FormControl fullWidth size="small">
+                <InputLabel id="status-filter-label">Filter by Status</InputLabel>
+                <Select
+                  labelId="status-filter-label"
+                  label="Filter by Status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <MenuItem value="all">All Statuses</MenuItem>
+                  {statusOptions.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                <Button 
+                  variant="outlined" 
+                  startIcon={<RefreshIcon />}
+                  onClick={() => {
+                    // Force reload from localStorage
+                    const event = new StorageEvent('storage', { key: LOCAL_STORAGE_KEY })
+                    window.dispatchEvent(event)
+                  }}
+                  sx={{ flex: { xs: 1, sm: 'none' }, minWidth: { sm: 'auto' } }}
+                >
+                  Refresh
+                </Button>
+                <Tooltip title="Export all data">
+                  <IconButton 
+                    onClick={() => {
+                      // Export functionality
+                      const csvData = filtered.map(row => ({
+                        Partner: row.partnerName,
+                        Store: row.storeName,
+                        Brand: row.brandName,
+                        Frequency: row.frequency,
+                        Status: row.status,
+                        'Last Upload': row.lastUpload ? new Date(row.lastUpload).toLocaleString() : '-',
+                        'Next Due': row.nextDue ? new Date(row.nextDue).toLocaleDateString() : '-',
+                        Planner: row.plannerName || '-'
+                      }))
+                      
+                      const headers = Object.keys(csvData[0] || {})
+                      const csvContent = [
+                        headers.join(','),
+                        ...csvData.map(row => headers.map(header => `"${row[header as keyof typeof row]}"`).join(','))
+                      ].join('\n')
+                      
+                      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+                      const url = URL.createObjectURL(blob)
+                      const a = document.createElement('a')
+                      a.href = url
+                      a.download = 'financial_reconciliation_report.csv'
+                      document.body.appendChild(a)
+                      a.click()
+                      document.body.removeChild(a)
+                      URL.revokeObjectURL(url)
+                    }}
+                  >
+                    <DownloadIcon />
+                  </IconButton>
+                </Tooltip>
+              </Box>
             </Grid>
           </Grid>
         </CardContent>
       </Card>
 
-      {/* Accordion grouped by Partner */}
-      <Stack spacing={1.5}>
+      {/* Enhanced Accordion grouped by Partner */}
+      <Stack spacing={2}>
         {Array.from(new Set(filtered.map(r => r.partnerName))).map(partner => {
           const partnerRows = filtered.filter(r => r.partnerName === partner)
           // Summaries
@@ -381,59 +623,428 @@ const Financials = () => {
           const overdue = partnerRows.filter(r => r.status === 'Overdue').length
           const dueToday = partnerRows.filter(r => r.status === 'Due today').length
           const onTime = partnerRows.filter(r => r.status === 'On time').length
+          const noData = partnerRows.filter(r => r.status === 'No data').length
+          const canReconcile = partnerRows.some(r => r.canReconcile)
+          
           return (
-            <Accordion key={partner} disableGutters>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Stack direction="row" spacing={2} alignItems="center" sx={{ width: '100%', pr: 1 }}>
-                  <Typography sx={{ flex: 1, fontWeight: 600 }}>{partner}</Typography>
-                  <Chip size="small" label={`Total ${total}`} variant="outlined" />
-                  {onTime > 0 && <Chip size="small" color="success" label={`On time ${onTime}`} />}
-                  {dueToday > 0 && <Chip size="small" color="warning" label={`Due today ${dueToday}`} />}
-                  {overdue > 0 && <Chip size="small" color="error" label={`Overdue ${overdue}`} />}
-                  <Button size="small" variant="contained" disabled={partnerRows.every(r => !r.canReconcile)} onClick={(e) => { e.stopPropagation(); buildReconForPartner(partner) }}>Generate Reconciliation</Button>
-                </Stack>
+            <Accordion key={partner} sx={{ border: 1, borderColor: 'divider', '&:before': { display: 'none' } }}>
+              <AccordionSummary 
+                expandIcon={<ExpandMoreIcon />}
+                sx={{ 
+                  bgcolor: 'grey.50',
+                  '&:hover': { bgcolor: 'grey.100' },
+                  '&.Mui-expanded': { bgcolor: 'primary.light', color: 'primary.contrastText' }
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center', width: '100%', pr: 2 }}>
+                  <Avatar sx={{ bgcolor: 'secondary.main', mr: 2 }}>
+                    <BusinessIcon />
+                  </Avatar>
+                  <Box sx={{ flex: 1 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
+                      {partner}
+                    </Typography>
+                    <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <Typography variant="body2" color="text.secondary">
+                        {total} combinations • {partnerRows.filter(r => r.plannerName).length} planners
+                      </Typography>
+                      <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                        {onTime > 0 && (
+                          <Chip 
+                            icon={<CheckCircleIcon />}
+                            label={`${onTime} on time`} 
+                            color="success" 
+                            size="small" 
+                          />
+                        )}
+                        {dueToday > 0 && (
+                          <Chip 
+                            icon={<ScheduleIcon />}
+                            label={`${dueToday} due today`} 
+                            color="warning" 
+                            size="small" 
+                          />
+                        )}
+                        {overdue > 0 && (
+                          <Chip 
+                            icon={<ErrorIcon />}
+                            label={`${overdue} overdue`} 
+                            color="error" 
+                            size="small" 
+                          />
+                        )}
+                        {noData > 0 && (
+                          <Chip 
+                            icon={<WarningIcon />}
+                            label={`${noData} no data`} 
+                            color="default" 
+                            size="small" 
+                            variant="outlined"
+                          />
+                        )}
+                      </Box>
+                    </Box>
+                  </Box>
+                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                    <Button 
+                      size="small" 
+                      variant="contained" 
+                      startIcon={<AssessmentIcon />}
+                      disabled={!canReconcile} 
+                      onClick={(e) => { 
+                        e.stopPropagation(); 
+                        buildReconForPartner(partner) 
+                      }}
+                      sx={{ 
+                        textTransform: 'none',
+                        fontWeight: 600
+                      }}
+                    >
+                      Generate Reconciliation
+                    </Button>
+                  </Box>
+                </Box>
               </AccordionSummary>
-              <AccordionDetails>
-                <TableContainer component={Paper} sx={{ boxShadow: 'none' }}>
-                  <Table size="small">
+              <AccordionDetails sx={{ p: 0 }}>
+                <Box sx={{ p: 2, bgcolor: 'grey.50', borderBottom: 1, borderColor: 'divider' }}>
+                  <Typography variant="subtitle2" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <StoreIcon sx={{ fontSize: 16 }} />
+                    Store & Brand Combinations ({partnerRows.length})
+                  </Typography>
+                </Box>
+                <TableContainer 
+                  component={Paper} 
+                  variant="outlined" 
+                  sx={{ 
+                    boxShadow: 'none',
+                    overflowX: 'auto',
+                    '&::-webkit-scrollbar': {
+                      height: 8,
+                    },
+                    '&::-webkit-scrollbar-track': {
+                      backgroundColor: 'grey.100',
+                    },
+                    '&::-webkit-scrollbar-thumb': {
+                      backgroundColor: 'grey.400',
+                      borderRadius: 4,
+                    },
+                  }}
+                >
+                  <Table size="small" sx={{ minWidth: 800 }}>
                     <TableHead>
-                      <TableRow>
-                        <TableCell onClick={() => handleSort('storeName')}><TableSortLabel active={orderBy==='storeName'} direction={orderBy==='storeName'?order:'asc'}>Store</TableSortLabel></TableCell>
-                        <TableCell onClick={() => handleSort('brandName')}><TableSortLabel active={orderBy==='brandName'} direction={orderBy==='brandName'?order:'asc'}>Brand</TableSortLabel></TableCell>
-                        <TableCell onClick={() => handleSort('plannerName')}><TableSortLabel active={orderBy==='plannerName'} direction={orderBy==='plannerName'?order:'asc'}>Planner</TableSortLabel></TableCell>
-                        <TableCell onClick={() => handleSort('frequency')}><TableSortLabel active={orderBy==='frequency'} direction={orderBy==='frequency'?order:'asc'}>Frequency</TableSortLabel></TableCell>
-                        <TableCell onClick={() => handleSort('lastUpload')}><TableSortLabel active={orderBy==='lastUpload'} direction={orderBy==='lastUpload'?order:'asc'}>Last Upload</TableSortLabel></TableCell>
-                        <TableCell onClick={() => handleSort('nextDue')}><TableSortLabel active={orderBy==='nextDue'} direction={orderBy==='nextDue'?order:'asc'}>Next Due</TableSortLabel></TableCell>
-                        <TableCell onClick={() => handleSort('period')}><TableSortLabel active={orderBy==='period'} direction={orderBy==='period'?order:'asc'}>Period</TableSortLabel></TableCell>
-                        <TableCell>Status</TableCell>
-                        <TableCell align="right">Actions</TableCell>
+                      <TableRow sx={{ bgcolor: 'grey.100' }}>
+                        <TableCell 
+                          onClick={() => handleSort('storeName')}
+                          sx={{ 
+                            fontWeight: 600, 
+                            cursor: 'pointer',
+                            '&:hover': { bgcolor: 'grey.200' }
+                          }}
+                        >
+                          <TableSortLabel 
+                            active={orderBy==='storeName'} 
+                            direction={orderBy==='storeName'?order:'asc'}
+                            sx={{ fontWeight: 600 }}
+                          >
+                            Store
+                          </TableSortLabel>
+                        </TableCell>
+                        <TableCell 
+                          onClick={() => handleSort('brandName')}
+                          sx={{ 
+                            fontWeight: 600, 
+                            cursor: 'pointer',
+                            '&:hover': { bgcolor: 'grey.200' }
+                          }}
+                        >
+                          <TableSortLabel 
+                            active={orderBy==='brandName'} 
+                            direction={orderBy==='brandName'?order:'asc'}
+                            sx={{ fontWeight: 600 }}
+                          >
+                            Brand
+                          </TableSortLabel>
+                        </TableCell>
+                        <TableCell 
+                          onClick={() => handleSort('plannerName')}
+                          sx={{ 
+                            fontWeight: 600, 
+                            cursor: 'pointer',
+                            '&:hover': { bgcolor: 'grey.200' }
+                          }}
+                        >
+                          <TableSortLabel 
+                            active={orderBy==='plannerName'} 
+                            direction={orderBy==='plannerName'?order:'asc'}
+                            sx={{ fontWeight: 600 }}
+                          >
+                            Planner
+                          </TableSortLabel>
+                        </TableCell>
+                        <TableCell 
+                          onClick={() => handleSort('frequency')}
+                          sx={{ 
+                            fontWeight: 600, 
+                            cursor: 'pointer',
+                            '&:hover': { bgcolor: 'grey.200' }
+                          }}
+                        >
+                          <TableSortLabel 
+                            active={orderBy==='frequency'} 
+                            direction={orderBy==='frequency'?order:'asc'}
+                            sx={{ fontWeight: 600 }}
+                          >
+                            Frequency
+                          </TableSortLabel>
+                        </TableCell>
+                        <TableCell 
+                          onClick={() => handleSort('lastUpload')}
+                          sx={{ 
+                            fontWeight: 600, 
+                            cursor: 'pointer',
+                            '&:hover': { bgcolor: 'grey.200' }
+                          }}
+                        >
+                          <TableSortLabel 
+                            active={orderBy==='lastUpload'} 
+                            direction={orderBy==='lastUpload'?order:'asc'}
+                            sx={{ fontWeight: 600 }}
+                          >
+                            Last Upload
+                          </TableSortLabel>
+                        </TableCell>
+                        <TableCell 
+                          onClick={() => handleSort('nextDue')}
+                          sx={{ 
+                            fontWeight: 600, 
+                            cursor: 'pointer',
+                            '&:hover': { bgcolor: 'grey.200' }
+                          }}
+                        >
+                          <TableSortLabel 
+                            active={orderBy==='nextDue'} 
+                            direction={orderBy==='nextDue'?order:'asc'}
+                            sx={{ fontWeight: 600 }}
+                          >
+                            Next Due
+                          </TableSortLabel>
+                        </TableCell>
+                        <TableCell 
+                          onClick={() => handleSort('period')}
+                          sx={{ 
+                            fontWeight: 600, 
+                            cursor: 'pointer',
+                            '&:hover': { bgcolor: 'grey.200' }
+                          }}
+                        >
+                          <TableSortLabel 
+                            active={orderBy==='period'} 
+                            direction={orderBy==='period'?order:'asc'}
+                            sx={{ fontWeight: 600 }}
+                          >
+                            Period
+                          </TableSortLabel>
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
+                        <TableCell 
+                          onClick={() => handleSort('reconciliationStatus')}
+                          sx={{ 
+                            fontWeight: 600, 
+                            cursor: 'pointer',
+                            '&:hover': { bgcolor: 'grey.200' }
+                          }}
+                        >
+                          <TableSortLabel 
+                            active={orderBy==='reconciliationStatus'} 
+                            direction={orderBy==='reconciliationStatus'?order:'asc'}
+                            sx={{ fontWeight: 600 }}
+                          >
+                            Reconciliation
+                          </TableSortLabel>
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 600 }}>Actions</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {partnerRows.map(r => (
-                        <TableRow key={`${r.partnerName}-${r.storeName}-${r.brandName}`} hover>
-                          <TableCell>{r.storeName}</TableCell>
-                          <TableCell>{r.brandName}</TableCell>
-                          <TableCell>{r.plannerName || '-'}</TableCell>
-                          <TableCell>{r.frequency}</TableCell>
-                          <TableCell>{r.lastUpload ? new Date(r.lastUpload).toLocaleString() : '-'}</TableCell>
-                          <TableCell>{r.nextDue ? new Date(r.nextDue).toLocaleDateString() : '-'}</TableCell>
-                          <TableCell>{r.period || '-'}</TableCell>
+                      {partnerRows.map((r) => (
+                        <TableRow 
+                          key={`${r.partnerName}-${r.storeName}-${r.brandName}`} 
+                          hover
+                          sx={{ 
+                            '&:hover': { bgcolor: 'action.hover' },
+                            '&:nth-of-type(even)': { bgcolor: 'grey.25' }
+                          }}
+                        >
+                          <TableCell sx={{ fontWeight: 500 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <StoreIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+                              {r.storeName}
+                            </Box>
+                          </TableCell>
+                          <TableCell sx={{ fontWeight: 500 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <BusinessIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+                              {r.brandName}
+                            </Box>
+                          </TableCell>
                           <TableCell>
-                            {r.status === 'Overdue' && <Chip color="error" size="small" label="Overdue" />}
-                            {r.status === 'Due today' && <Chip color="warning" size="small" label="Due today" />}
-                            {r.status === 'On time' && <Chip color="success" size="small" label="On time" />}
-                            {r.status === 'No data' && <Chip variant="outlined" size="small" label="No data" />}
+                            {r.plannerName ? (
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <PersonIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+                                <Typography variant="body2" fontWeight="medium">
+                                  {r.plannerName}
+                                </Typography>
+                              </Box>
+                            ) : (
+                              <Typography variant="body2" color="text.disabled">
+                                -
+                              </Typography>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Chip 
+                              label={r.frequency} 
+                              size="small" 
+                              color="info" 
+                              variant="outlined"
+                              sx={{ fontWeight: 500 }}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            {r.lastUpload ? (
+                              <Typography variant="body2" sx={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
+                                {new Date(r.lastUpload).toLocaleString()}
+                              </Typography>
+                            ) : (
+                              <Typography variant="body2" color="text.disabled">
+                                -
+                              </Typography>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {r.nextDue ? (
+                              <Typography variant="body2" sx={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
+                                {new Date(r.nextDue).toLocaleDateString()}
+                              </Typography>
+                            ) : (
+                              <Typography variant="body2" color="text.disabled">
+                                -
+                              </Typography>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Typography variant="body2" color="text.secondary">
+                              {r.period || '-'}
+                            </Typography>
+                          </TableCell>
+                          <TableCell>
+                            {r.status === 'Overdue' && (
+                              <Chip 
+                                icon={<ErrorIcon />}
+                                color="error" 
+                                size="small" 
+                                label="Overdue"
+                                sx={{ fontWeight: 600 }}
+                              />
+                            )}
+                            {r.status === 'Due today' && (
+                              <Chip 
+                                icon={<ScheduleIcon />}
+                                color="warning" 
+                                size="small" 
+                                label="Due today"
+                                sx={{ fontWeight: 600 }}
+                              />
+                            )}
+                            {r.status === 'On time' && (
+                              <Chip 
+                                icon={<CheckCircleIcon />}
+                                color="success" 
+                                size="small" 
+                                label="On time"
+                                sx={{ fontWeight: 600 }}
+                              />
+                            )}
+                            {r.status === 'No data' && (
+                              <Chip 
+                                icon={<WarningIcon />}
+                                variant="outlined" 
+                                size="small" 
+                                label="No data"
+                                color="default"
+                                sx={{ fontWeight: 600 }}
+                              />
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {r.reconciliationStatus === 'Ready' && (
+                              <Chip 
+                                icon={<CheckCircleIcon />}
+                                color="success" 
+                                size="small" 
+                                label="Ready"
+                                sx={{ fontWeight: 600 }}
+                              />
+                            )}
+                            {r.reconciliationStatus === 'Not Ready' && (
+                              <Chip 
+                                icon={<WarningIcon />}
+                                variant="outlined" 
+                                size="small" 
+                                label="Not Ready"
+                                color="default"
+                                sx={{ fontWeight: 600 }}
+                              />
+                            )}
+                            {r.reconciliationStatus === 'Completed' && (
+                              <Chip 
+                                icon={<CheckCircleIcon />}
+                                color="info" 
+                                size="small" 
+                                label="Completed"
+                                sx={{ fontWeight: 600 }}
+                              />
+                            )}
+                            {r.reconciliationStatus === 'In Progress' && (
+                              <Chip 
+                                icon={<ScheduleIcon />}
+                                color="warning" 
+                                size="small" 
+                                label="In Progress"
+                                sx={{ fontWeight: 600 }}
+                              />
+                            )}
                           </TableCell>
                           <TableCell align="right">
-                            <Button size="small" variant="outlined" disabled={!r.canReconcile} onClick={() => alert(`Recon for ${r.partnerName} - ${r.storeName} - ${r.brandName} (prototype)`)}>Reconcile</Button>
+                            <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
+                              <Tooltip title={r.canReconcile ? "Generate reconciliation report" : "No data available for reconciliation"}>
+                                <Button 
+                                  size="small" 
+                                  variant="outlined" 
+                                  startIcon={<AssessmentIcon />}
+                                  disabled={!r.canReconcile} 
+                                  onClick={() => alert(`Recon for ${r.partnerName} - ${r.storeName} - ${r.brandName} (prototype)`)}
+                                  sx={{ 
+                                    textTransform: 'none',
+                                    fontWeight: 500
+                                  }}
+                                >
+                                  Reconcile
+                                </Button>
+                              </Tooltip>
+                            </Box>
                           </TableCell>
                         </TableRow>
                       ))}
                       {partnerRows.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={8}>
-                            <Typography variant="body2" color="text.secondary">No records.</Typography>
+                          <TableCell colSpan={10} sx={{ textAlign: 'center', py: 4 }}>
+                            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+                              <StoreIcon sx={{ fontSize: 48, color: 'text.disabled' }} />
+                              <Typography variant="body2" color="text.secondary">
+                                No store combinations found for this partner
+                              </Typography>
+                            </Box>
                           </TableCell>
                         </TableRow>
                       )}
@@ -445,14 +1056,38 @@ const Financials = () => {
           )
         })}
         {filtered.length === 0 && (
-          <Card>
+          <Card sx={{ textAlign: 'center', py: 6 }}>
             <CardContent>
-              <Typography variant="body2" color="text.secondary">No records.</Typography>
+              <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+                <AssessmentIcon sx={{ fontSize: 64, color: 'text.disabled' }} />
+                <Typography variant="h6" color="text.secondary">
+                  No data available
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  No partner combinations match your current filters
+                </Typography>
+                <Button 
+                  variant="outlined" 
+                  startIcon={<RefreshIcon />}
+                  onClick={() => {
+                    setQuery('')
+                    setPartnerFilter('all')
+                    setBrandFilter('all')
+                    setFrequencyFilter('all')
+                    setStatusFilter('all')
+                    const event = new StorageEvent('storage', { key: LOCAL_STORAGE_KEY })
+                    window.dispatchEvent(event)
+                  }}
+                  sx={{ mt: 2 }}
+                >
+                  Reset Filters
+                </Button>
+              </Box>
             </CardContent>
           </Card>
         )}
       </Stack>
-    </Box>
+    </PageLayout>
   )
 }
 

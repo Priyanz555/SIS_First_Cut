@@ -21,10 +21,38 @@ A UI prototype for Reliance Brands' Store in Store (SIS) inventory management sy
 ### Core Interface Modules
 1. **Partner Management Dashboard** - SIS partner onboarding, contracts, locations
 2. **Inventory Management Interface** - Stock placement, tracking, returns management
-3. **Sales Data Processing UI** - Data ingestion, standardization, normalization
+3. **Sales Data Management System** - Comprehensive brand planner interface for sales data upload and management
 4. **Financial Management Dashboard** - Accounts receivable, outstanding inventory tracking
 5. **Reconciliation Interface** - Automated matching and discrepancy identification
 6. **Reporting & Analytics Dashboard** - Business intelligence and operational insights
+
+### Sales Data Management System Features
+The Sales Data module provides brand planners with a comprehensive interface for managing sales data uploads:
+
+#### Key Features:
+- **Brand-Centric View**: Planners see only brands assigned to them
+- **Partner & Store Mapping**: Visual representation of SIS partners and their stores for each brand
+- **Flexible Upload Levels**: Upload data at partner level (all stores) or individual store level
+- **Advanced Validation**: Real-time CSV/Excel validation with detailed error reporting
+- **Missing Store Detection**: Identifies stores missing from upload data when uploading for all partners
+- **Status Tracking**: Complete upload lifecycle management (pending → validating → validated → confirmed → processing → completed)
+- **File Management**: Upload, delete, re-upload capabilities with confirmation workflow
+- **Submission Cycles**: Integration with partner-specific submission frequencies (Daily, Weekly, Monthly, Quarterly)
+
+#### User Workflow:
+1. **Brand Selection**: Choose from assigned brands
+2. **Partner/Store Selection**: Select specific partner or individual store
+3. **Upload Configuration**: Choose upload level and planner details
+4. **File Upload**: Upload CSV/Excel files with automatic validation
+5. **Validation Review**: Review validation results and fix errors if needed
+6. **Confirmation**: Confirm validated uploads for processing
+7. **Status Monitoring**: Track upload status and manage submissions
+
+#### Data Validation:
+- **Required Columns**: Date, Store, Brand, SKU, Quantity, Amount
+- **Format Validation**: CSV/Excel format verification
+- **Store Coverage**: Missing store detection for complete uploads
+- **Data Integrity**: Duplicate detection and data quality checks
 
 ### Technical Stack
 - **Frontend**: React.js with TypeScript

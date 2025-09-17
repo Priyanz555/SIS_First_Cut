@@ -1,7 +1,6 @@
 import { Routes, Route } from 'react-router-dom'
 import { Box } from '@mui/material'
 import Layout from './layouts/MainLayout'
-import Dashboard from './pages/Dashboard'
 import Partners from './pages/Partners'
 import Inventory from './pages/Inventory'
 import SalesData from './pages/SalesData'
@@ -15,7 +14,7 @@ function App() {
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
       <Layout>
         <Routes>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<SalesData />} />
           <Route path="/partners" element={<Partners />} />
           <Route path="/inventory" element={<Inventory />} />
           <Route path="/sales-data" element={<SalesData />} />
